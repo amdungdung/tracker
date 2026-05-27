@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Expense Tracker</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #10b981;
+            --input-border: #334155;
+            --input-bg: #0f172a;
+        }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            background-color: var(--bg-color); 
+            color: var(--text-main);
+            margin: 0; 
+            padding: 40px 20px; /* Gives padding at the top and bottom so fields don't clip */
+            display: flex; 
+            justify-content: center; 
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .container { 
+            background: var(--card-bg); 
+            padding: 30px; 
+            border-radius: 16px; 
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3); 
+            width: 100%; 
+            max-width: 400px; 
+            box-sizing: border-box;
+        }
+
+        h2 { margin-top: 0; color: var(--text-main); font-size: 24px; font-weight: 700; text-align: center; margin-bottom: 25px;}
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-weight: 500; color: var(--text-muted); font-size: 14px; }
+
+        input, select { 
+            width: 100%; 
+            padding: 12px; 
+            border: 1px solid var(--input-border); 
+            background-color: var(--input-bg);
+            color: var(--text-main);
+            border-radius: 8px; 
+            box-sizing: border-box; 
+            font-size: 15px;
+            transition: all 0.2s ease;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+        }
+
+        /* Restores view and interaction for calendar icons across dark browser elements */
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            cursor: pointer;
+        }
+
+        button { 
+            width: 100%; 
+            padding: 14px; 
+            background-color: var(--accent); 
+            color: #0f172a; 
+            border: none; 
+            border-radius: 8px; 
+            font-size: 16px; 
+            cursor: pointer; 
+            font-weight: 700; 
+            transition: background 0.2s;
+            margin-top: 10px;
+        }
+
+        button:hover { background-color: #059669; }
+        #statusMessage { margin-top: 20px; text-align: center; font-weight: 600; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Log Transaction</h2>
+    <form id="expenseForm">
+        <div class="form-group">
+            <label for="date">Date</label>
+            <input type="date" id="date" required>
+        </div>
+
+        <div class="form-group">
+            <label for="amount">Amount (₹)</label>
+            <input type="number" id="amount" min="0.01" step="0.01" placeholder="0.00" required>
+        </div>
+
+        <div class="form-group">
+            <label for="category">Category</label>
+            <select id="category" required>
+                <option value="" disabled selected>Select Category</option>
+                <option value="Food">Food</option>
+				<option value="Food">Grocery</option>
+                <option value="Rent">Rent/Utilities</option>
+                <option value="Transportation">Transportation</option>
+                <option value="Entertainment">Entertainment</option>
+                <option value="Other">Other</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="portal">Portal</label>
+            <select id="portal" required>
+				<option value="" disabled selected>Select Portal</option>
+                <option value="PhonePe">Amazon</option>
+                <option value="GPay">Swiggy/Instamart</option>
+                <option value="Paytm">Zomato/BlinkIt</option>
+                <option value="Cred">Myntra</option>
+                <option value="Amazon Pay">Flipkart</option>
+                <option value="NetBanking">Others</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="description">Description (Optional)</label>
+            <input type="text" id="description" maxlength="100" placeholder="e.g., Grocery shopping">
+        </div>
+
+        <div class="form-group">
+            <label for="mode">Mode of Payment</label>
+            <select id="mode" required>
+                <option value="" disabled selected>Select Payment Mode</option>
+                <option value="UPI Rupay">UPI Rupay</option>
+                <option value="UPI Bank">UPI Bank</option>
+                <option value="Credit Card">Credit Card</option>
+                <option value="Cash">Cash</option>
+            </select>
+        </div>
+
+        <button type="submit">Save to Google Sheet</button>
+    </form>
+    <div id="statusMessage"></div>
+</div>
+
+<script>
+    // Safely inputs today's local date without crashing from local timezone errors
+    function setDefaultDate() {
+        try {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            let mm = today.getMonth() + 1; 
+            let dd = today.getDate();
+
+            if (mm < 10) mm = '0' + mm;
+            if (dd < 10) dd = '0' + dd;
+
+            document.getElementById('date').value = yyyy + '-' + mm + '-' + dd;
+        } catch (err) {
+            console.error("Date initialization bypassed: ", err);
+        }
+    }
+
+    // Initialize date tracking
+    setDefaultDate();
+
+    // 🌟 RETAIN YOUR GOOGLE APPS SCRIPT WEB APP LINK HERE
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyoNMvYePEqHtoOZz5SATa6v7y67yx3aTLxxxSu9NVTZwPhZ68Z_19cUdlWWNXGwgfqBg/exec';
+
+    // Formats date strings cleanly for Google Sheets insertion
+    function formatDateString(inputDate) {
+        if (!inputDate) return "";
+        const months = [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        ];
+        const parts = inputDate.split("-");
+        return `${months[parseInt(parts[1], 10) - 1]} ${parseInt(parts[2], 10)}, ${parts[0]}`;
+    }
+
+    // Submit listener block
+    document.getElementById('expenseForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const statusDiv = document.getElementById('statusMessage');
+        const rawDate = document.getElementById('date').value;
+        const formattedDate = formatDateString(rawDate);
+
+        const payload = {
+            date: formattedDate,
+            amount: parseFloat(document.getElementById('amount').value),
+            category: document.getElementById('category').value,
+            portal: document.getElementById('portal').value, 
+            description: document.getElementById('description').value,
+            mode: document.getElementById('mode').value
+        };
+
+        // Optimistic UI updates log out cleanly right away
+        statusDiv.style.color = '#10b981'; 
+        statusDiv.textContent = '⚡ Saving instantly... You can close this page!';
+        
+        document.getElementById('amount').value = '';
+        document.getElementById('description').value = '';
+        document.getElementById('category').value = '';
+        document.getElementById('mode').value = '';
+        document.getElementById('portal').value = 'PhonePe';
+        
+        setDefaultDate();
+
+        // Background synchronization
+        fetch(SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            cache: 'no-cache',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(() => {
+            console.log('Background synchronization complete!');
+        })
+        .catch(error => {
+            statusDiv.style.color = '#ef4444'; 
+            statusDiv.textContent = '❌ Background sync failed. Check connection.';
+            console.error('Data dispatch error:', error);
+        });
+    });
+</script>
+
+</body>
+</html>
